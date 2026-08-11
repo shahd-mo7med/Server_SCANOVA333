@@ -1,0 +1,14 @@
+FROM scanova-sandbox-vnc:latest
+
+USER root
+
+RUN apt-get update && apt-get install -y \
+    novnc \
+    websockify \
+    && rm -rf /var/lib/apt/lists/*
+
+USER sandbox
+
+WORKDIR /home/sandbox
+
+CMD ["bash", "-c", "Xvfb :99 -screen 0 1280x720x24 & sleep 2 && export DISPLAY=:99 && chromium --no-sandbox --disable-dev-shm-usage --disable-gpu & sleep 3 && x11vnc -display :99 -forever -shared -nopw -rfbport 5900 & sleep 2 && websockify --web=/usr/share/novnc 6080 localhost:5900"]

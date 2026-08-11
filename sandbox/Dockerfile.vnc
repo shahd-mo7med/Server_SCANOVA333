@@ -1,0 +1,15 @@
+FROM scanova-sandbox-v2:latest
+
+USER root
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    x11vnc \
+    && rm -rf /var/lib/apt/lists/*
+
+USER sandbox
+
+WORKDIR /home/sandbox
+
+CMD ["bash", "-c", "Xvfb :99 -screen 0 1280x720x24 & sleep 2 && x11vnc -display :99 -forever -shared -nopw -rfbport 5900 & export DISPLAY=:99 && chromium --no-sandbox --disable-dev-shm-usage"]
