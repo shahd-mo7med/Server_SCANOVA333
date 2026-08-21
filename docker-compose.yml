@@ -1,0 +1,68 @@
+version: "3.9"
+ 
+networks:
+  scanova-net:
+    external: true
+    # Create once, before first `docker compose up`:
+    #   docker network create scanova-net
+ 
+services:
+ 
+  traefik:
+    image: traefik:v3.0
+    container_name: scanova-traefik
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=scanova-net"
+      - "--providers.docker.endpoint=tcp://host.docker.internal:2375"
+      - "--entrypoints.web.address=:80"
+      # Uncomment once you have a domain + certresolver configured
+      # for HTTPS on AWS (Let's Encrypt via DNS or HTTP challenge):
+      # - "--entrypoints.websecure.address=:443"
+      # - "--certificatesresolvers.le.acme.httpchallenge=true"
+      # - "--certificatesresolvers.le.acme.httpchallenge.entrypoint=web"
+      # - "--certificatesresolvers.le.acme.email=you@example.com"
+      # - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      # - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # - ./letsencrypt:/letsencrypt
+    networks:
+      - scanova-net
+    restart: unless-stopped
+ 
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: scanova-api
+    ports:
+      - "8080:8000"
+    environment:
+      SANDBOX_IMAGE: "scanova-sandbox-v3"
+      MAX_CONCURRENT_SESSIONS: "5"
+      SESSION_IDLE_TIMEOUT: "900"
+      SESSION_MAX_LIFETIME: "3600"
+      CONTAINER_MEMORY_LIMIT: "1g"
+      CONTAINER_CPU_LIMIT: "1.0"
+      CONTAINER_PIDS_LIMIT: "256"
+      CONTAINER_SHM_SIZE: "256m"
+      SANDBOX_NETWORK: "scanova-net"
+      # Swap for your real domain once DNS + TLS are set up on AWS,
+      # e.g. https://sandbox.example.com
+      PUBLIC_BASE_URL: "http://127.0.0.1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - scanova-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.scanova-api.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.scanova-api.entrypoints=web"
+      - "traefik.http.services.scanova-api.loadbalancer.server.port=8000"
+    restart: unless-stopped
+    depends_on:
+      - traefik
